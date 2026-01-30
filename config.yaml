@@ -1,0 +1,46 @@
+firewall:
+  default_policy: "DROP"
+  logging: true
+  log_level: "INFO"
+  backup_dir: "/var/backup/simplewall"
+  backup_interval: 3600
+
+web:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  secret_key: "change-this-in-production"
+  session_timeout: 1800
+
+database:
+  path: "/var/lib/simplewall/firewall.db"
+  backup_count: 10
+
+security:
+  login_attempts: 5
+  lockout_time: 900
+  password_min_length: 12
+  require_2fa: false
+
+rules:
+  max_rules: 1000
+  auto_save: true
+  cleanup_days: 30
+
+network:
+  interfaces:
+    - "eth0"
+    - "wlan0"
+  monitor_ports: "1-1024"
+  bandwidth_limit: "100mbit"
+
+geoip:
+  enabled: true
+  database_path: "/usr/share/GeoIP/GeoLite2-Country.mmdb"
+  blocked_countries: []
+
+logging:
+  file: "/var/log/simplewall/firewall.log"
+  max_size: "10MB"
+  backup_count: 5
+  syslog: false

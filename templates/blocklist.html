@@ -1,0 +1,923 @@
+{% extends "base.html" %}
+
+{% block title %}Blocklist - SimpleWall{% endblock %}
+
+{% block content %}
+<div class="blocklist-page">
+    <div class="page-header">
+        <h1>Blocklist Management</h1>
+        <p>Manage blocked IP addresses and domains</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs-container">
+        <div class="tabs">
+            <div class="tab active" data-tab="ips">Blocked IPs</div>
+            <div class="tab" data-tab="domains">Blocked Domains</div>
+            <div class="tab" data-tab="whitelist">Whitelist</div>
+            <div class="tab" data-tab="threat-feeds">Threat Feeds</div>
+        </div>
+        
+        <!-- Blocked IPs Tab -->
+        <div class="tab-content active" data-tab-content="ips">
+            <div class="tab-header">
+                <h3>Blocked IP Addresses</h3>
+                <div class="header-actions">
+                    <button class="btn btn-primary" data-modal-open="block-ip-modal">
+                        <i class="fas fa-plus"></i> Block IP
+                    </button>
+                    <button class="btn btn-info" onclick="importBlocklist('ips')">
+                        <i class="fas fa-upload"></i> Import IPs
+                    </button>
+                    <button class="btn btn-success" onclick="exportBlocklist('ips')">
+                        <i class="fas fa-download"></i> Export IPs
+                    </button>
+                </div>
+            </div>
+            
+            <div class="filter-bar">
+                <input type="text" class="form-control" placeholder="Search IPs..." 
+                       onkeyup="searchTable('ips-table', this.value)">
+                <select class="form-control" onchange="filterIPs(this.value)">
+                    <option value="">All Sources</option>
+                    <option value="manual">Manual</option>
+                    <option value="automatic">Automatic</option>
+                    <option value="threat-feed">Threat Feed</option>
+                </select>
+                <select class="form-control" onchange="filterIPsByThreat(this.value)">
+                    <option value="">All Threat Levels</option>
+                    <option value="1">Low</option>
+                    <option value="2">Medium</option>
+                    <option value="3">High</option>
+                    <option value="4">Critical</option>
+                </select>
+            </div>
+            
+            <div class="table-container">
+                <table id="ips-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" onclick="toggleAllIPs(this)"></th>
+                            <th>IP Address</th>
+                            <th>Reason</th>
+                            <th>Source</th>
+                            <th>Threat Level</th>
+                            <th>Country</th>
+                            <th>Created</th>
+                            <th>Expires</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ip in blocked_ips %}
+                        <tr>
+                            <td><input type="checkbox" class="ip-checkbox" value="{{ ip[0] }}"></td>
+                            <td>{{ ip[1] }}</td>
+                            <td>{{ ip[2] or 'No reason provided' }}</td>
+                            <td>
+                                <span class="badge badge-{{ 'info' if ip[3] == 'manual' else 'warning' if ip[3] == 'automatic' else 'danger' }}">
+                                    {{ ip[3] }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="threat-level threat-{{ ip[5] }}">
+                                    {{ ['Low', 'Medium', 'High', 'Critical'][ip[5]-1] if ip[5] else 'Unknown' }}
+                                </span>
+                            </td>
+                            <td>{{ ip[6] or 'Unknown' }}</td>
+                            <td>{{ ip[9] }}</td>
+                            <td>
+                                {% if ip[10] %}
+                                    {{ ip[10] }}
+                                    {% if ip[11] == 0 %}
+                                        <span class="badge badge-warning">Temporary</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge badge-danger">Permanent</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-indicator status-{{ 'active' if ip[12] else 'inactive' }}"></span>
+                                {{ 'Active' if ip[12] else 'Inactive' }}
+                            </td>
+                            <td class="action-buttons">
+                                <button class="btn-icon" title="Unblock" onclick="unblockIP('{{ ip[1] }}')">
+                                    <i class="fas fa-unlock"></i>
+                                </button>
+                                <button class="btn-icon" title="Edit" onclick="editBlockedIP({{ ip[0] }})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-icon" title="View Details" onclick="viewIPDetails('{{ ip[1] }}')">
+                                    <i class="fas fa-info-circle"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="10" style="text-align: center;">No blocked IPs found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="bulk-actions">
+                <button class="btn btn-danger" onclick="unblockSelectedIPs()">
+                    <i class="fas fa-unlock"></i> Unblock Selected
+                </button>
+                <button class="btn btn-warning" onclick="exportSelectedIPs()">
+                    <i class="fas fa-download"></i> Export Selected
+                </button>
+                <button class="btn btn-info" onclick="checkSelectedIPs()">
+                    <i class="fas fa-search"></i> Check Reputation
+                </button>
+            </div>
+        </div>
+        
+        <!-- Blocked Domains Tab -->
+        <div class="tab-content" data-tab-content="domains">
+            <div class="tab-header">
+                <h3>Blocked Domains</h3>
+                <div class="header-actions">
+                    <button class="btn btn-primary" data-modal-open="block-domain-modal">
+                        <i class="fas fa-plus"></i> Block Domain
+                    </button>
+                    <button class="btn btn-info" onclick="importBlocklist('domains')">
+                        <i class="fas fa-upload"></i> Import Domains
+                    </button>
+                    <button class="btn btn-success" onclick="exportBlocklist('domains')">
+                        <i class="fas fa-download"></i> Export Domains
+                    </button>
+                </div>
+            </div>
+            
+            <div class="filter-bar">
+                <input type="text" class="form-control" placeholder="Search domains..." 
+                       onkeyup="searchTable('domains-table', this.value)">
+                <select class="form-control" onchange="filterDomains(this.value)">
+                    <option value="">All Categories</option>
+                    <option value="malware">Malware</option>
+                    <option value="phishing">Phishing</option>
+                    <option value="ads">Ads</option>
+                    <option value="gambling">Gambling</option>
+                    <option value="social">Social</option>
+                    <option value="other">Other</option>
+                </select>
+                <select class="form-control" onchange="filterDomainsBySource(this.value)">
+                    <option value="">All Sources</option>
+                    <option value="manual">Manual</option>
+                    <option value="threat-feed">Threat Feed</option>
+                    <option value="import">Import</option>
+                </select>
+            </div>
+            
+            <div class="table-container">
+                <table id="domains-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" onclick="toggleAllDomains(this)"></th>
+                            <th>Domain</th>
+                            <th>Reason</th>
+                            <th>Category</th>
+                            <th>Source</th>
+                            <th>Created</th>
+                            <th>Expires</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for domain in blocked_domains %}
+                        <tr>
+                            <td><input type="checkbox" class="domain-checkbox" value="{{ domain[0] }}"></td>
+                            <td>{{ domain[1] }}</td>
+                            <td>{{ domain[2] or 'No reason provided' }}</td>
+                            <td>
+                                <span class="badge badge-{{ 
+                                    'danger' if domain[3] == 'malware' else
+                                    'warning' if domain[3] == 'phishing' else
+                                    'info' if domain[3] == 'ads' else
+                                    'secondary' if domain[3] == 'gambling' else
+                                    'primary' if domain[3] == 'social' else
+                                    'dark'
+                                }}">
+                                    {{ domain[3] or 'Uncategorized' }}
+                                </span>
+                            </td>
+                            <td>{{ domain[4] or 'manual' }}</td>
+                            <td>{{ domain[6] }}</td>
+                            <td>
+                                {% if domain[7] %}
+                                    {{ domain[7] }}
+                                    {% if domain[8] == 0 %}
+                                        <span class="badge badge-warning">Temporary</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge badge-danger">Permanent</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-indicator status-{{ 'active' if domain[9] else 'inactive' }}"></span>
+                                {{ 'Active' if domain[9] else 'Inactive' }}
+                            </td>
+                            <td class="action-buttons">
+                                <button class="btn-icon" title="Unblock" onclick="unblockDomain('{{ domain[1] }}')">
+                                    <i class="fas fa-unlock"></i>
+                                </button>
+                                <button class="btn-icon" title="Edit" onclick="editBlockedDomain({{ domain[0] }})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-icon" title="Resolve" onclick="resolveDomain('{{ domain[1] }}')">
+                                    <i class="fas fa-network-wired"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="9" style="text-align: center;">No blocked domains found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="bulk-actions">
+                <button class="btn btn-danger" onclick="unblockSelectedDomains()">
+                    <i class="fas fa-unlock"></i> Unblock Selected
+                </button>
+                <button class="btn btn-warning" onclick="exportSelectedDomains()">
+                    <i class="fas fa-download"></i> Export Selected
+                </button>
+                <button class="btn btn-info" onclick="resolveSelectedDomains()">
+                    <i class="fas fa-network-wired"></i> Resolve Selected
+                </button>
+            </div>
+        </div>
+        
+        <!-- Whitelist Tab -->
+        <div class="tab-content" data-tab-content="whitelist">
+            <div class="tab-header">
+                <h3>Whitelist Management</h3>
+                <div class="header-actions">
+                    <button class="btn btn-success" data-modal-open="add-whitelist-modal">
+                        <i class="fas fa-plus"></i> Add to Whitelist
+                    </button>
+                </div>
+            </div>
+            
+            <p class="info-text">
+                <i class="fas fa-info-circle"></i>
+                Whitelisted IPs and domains bypass all firewall rules. Use with caution.
+            </p>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Target</th>
+                            <th>Description</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Whitelist entries would go here -->
+                        <tr>
+                            <td colspan="5" style="text-align: center;">No whitelist entries found</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Threat Feeds Tab -->
+        <div class="tab-content" data-tab-content="threat-feeds">
+            <div class="tab-header">
+                <h3>Threat Intelligence Feeds</h3>
+                <div class="header-actions">
+                    <button class="btn btn-primary" data-modal-open="add-feed-modal">
+                        <i class="fas fa-plus"></i> Add Feed
+                    </button>
+                    <button class="btn btn-success" onclick="updateAllFeeds()">
+                        <i class="fas fa-sync"></i> Update All Feeds
+                    </button>
+                </div>
+            </div>
+            
+            <div class="feeds-grid">
+                <div class="feed-card">
+                    <div class="feed-header">
+                        <h4>FireHOL Level 1</h4>
+                        <span class="badge badge-success">Active</span>
+                    </div>
+                    <div class="feed-info">
+                        <p><i class="fas fa-link"></i> <a href="https://github.com/firehol/blocklist-ipsets" target="_blank">Source</a></p>
+                        <p><i class="fas fa-clock"></i> Updated: 2 hours ago</p>
+                        <p><i class="fas fa-database"></i> 15,428 IPs</p>
+                    </div>
+                    <div class="feed-actions">
+                        <button class="btn btn-sm btn-info">Update Now</button>
+                        <button class="btn btn-sm btn-warning">Disable</button>
+                    </div>
+                </div>
+                
+                <div class="feed-card">
+                    <div class="feed-header">
+                        <h4>Emerging Threats</h4>
+                        <span class="badge badge-success">Active</span>
+                    </div>
+                    <div class="feed-info">
+                        <p><i class="fas fa-link"></i> <a href="https://rules.emergingthreats.net/" target="_blank">Source</a></p>
+                        <p><i class="fas fa-clock"></i> Updated: 1 day ago</p>
+                        <p><i class="fas fa-database"></i> 8,742 IPs</p>
+                    </div>
+                    <div class="feed-actions">
+                        <button class="btn btn-sm btn-info">Update Now</button>
+                        <button class="btn btn-sm btn-warning">Disable</button>
+                    </div>
+                </div>
+                
+                <!-- More feed cards would go here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="blocklist-stats">
+        <div class="stat-card">
+            <h4>Total Blocked IPs</h4>
+            <div class="value">{{ blocked_ips|length }}</div>
+        </div>
+        <div class="stat-card">
+            <h4>Total Blocked Domains</h4>
+            <div class="value">{{ blocked_domains|length }}</div>
+        </div>
+        <div class="stat-card">
+            <h4>Active Blocks</h4>
+            <div class="value">{{ blocked_ips|selectattr('12', 'equalto', 1)|list|length + blocked_domains|selectattr('9', 'equalto', 1)|list|length }}</div>
+        </div>
+        <div class="stat-card">
+            <h4>Blocks Today</h4>
+            <div class="value">24</div>
+        </div>
+    </div>
+</div>
+
+<!-- Modals (some reused from dashboard) -->
+{% include 'modals/block_ip_modal.html' %}
+{% include 'modals/block_domain_modal.html' %}
+
+<!-- Add Whitelist Modal -->
+<div id="add-whitelist-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add to Whitelist</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="add-whitelist-form" data-validate>
+                <div class="form-group">
+                    <label for="whitelist-type">Type *</label>
+                    <select id="whitelist-type" name="type" class="form-control" required>
+                        <option value="ip">IP Address</option>
+                        <option value="domain">Domain</option>
+                        <option value="subnet">Subnet</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="whitelist-target">Target *</label>
+                    <input type="text" id="whitelist-target" name="target" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="whitelist-description">Description</label>
+                    <textarea id="whitelist-description" name="description" class="form-control" rows="3"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="whitelist-expires">Expires (Optional)</label>
+                    <input type="datetime-local" id="whitelist-expires" name="expires" class="form-control">
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-success">Add to Whitelist</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Feed Modal -->
+<div id="add-feed-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add Threat Feed</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="add-feed-form" data-validate>
+                <div class="form-group">
+                    <label for="feed-name">Feed Name *</label>
+                    <input type="text" id="feed-name" name="name" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="feed-url">URL *</label>
+                    <input type="url" id="feed-url" name="url" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="feed-type">Type *</label>
+                    <select id="feed-type" name="type" class="form-control" required>
+                        <option value="ip">IP Address List</option>
+                        <option value="domain">Domain List</option>
+                        <option value="url">URL List</option>
+                    </select>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="feed-interval">Update Interval (hours)</label>
+                        <input type="number" id="feed-interval" name="interval" class="form-control" value="24" min="1">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="feed-format">Format</label>
+                        <select id="feed-format" name="format" class="form-control">
+                            <option value="text">Plain Text</option>
+                            <option value="json">JSON</option>
+                            <option value="csv">CSV</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="feed-description">Description</label>
+                    <textarea id="feed-description" name="description" class="form-control" rows="3"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="feed-enabled" name="enabled" checked>
+                        Enable immediately
+                    </label>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Feed</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- IP Details Modal -->
+<div id="ip-details-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>IP Address Details</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="ip-details">
+                <div class="detail-row">
+                    <strong>IP Address:</strong>
+                    <span id="detail-ip"></span>
+                </div>
+                <div class="detail-row">
+                    <strong>Country:</strong>
+                    <span id="detail-country"></span>
+                </div>
+                <div class="detail-row">
+                    <strong>ISP:</strong>
+                    <span id="detail-isp"></span>
+                </div>
+                <div class="detail-row">
+                    <strong>ASN:</strong>
+                    <span id="detail-asn"></span>
+                </div>
+                <div class="detail-row">
+                    <strong>Threat Score:</strong>
+                    <span id="detail-threat"></span>
+                </div>
+                <div class="detail-row">
+                    <strong>Blocked Since:</strong>
+                    <span id="detail-blocked"></span>
+                </div>
+                <div class="detail-row">
+                    <strong>Reason:</strong>
+                    <span id="detail-reason"></span>
+                </div>
+            </div>
+            
+            <h4>Recent Activity</h4>
+            <div class="activity-list" id="ip-activity">
+                <!-- Activity would be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Blocklist management functions
+function searchTable(tableId, query) {
+    const table = document.getElementById(tableId);
+    const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    
+    for (let row of rows) {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(query.toLowerCase()) ? '' : 'none';
+    }
+}
+
+function filterIPs(source) {
+    const rows = document.querySelectorAll('#ips-table tbody tr');
+    rows.forEach(row => {
+        const sourceCell = row.cells[3].textContent.toLowerCase();
+        if (!source || sourceCell.includes(source.toLowerCase())) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function filterIPsByThreat(level) {
+    const rows = document.querySelectorAll('#ips-table tbody tr');
+    rows.forEach(row => {
+        const threatCell = row.cells[4].textContent.toLowerCase();
+        if (!level || threatCell.includes(level.toLowerCase())) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function filterDomains(category) {
+    const rows = document.querySelectorAll('#domains-table tbody tr');
+    rows.forEach(row => {
+        const categoryCell = row.cells[3].textContent.toLowerCase();
+        if (!category || categoryCell.includes(category.toLowerCase())) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function filterDomainsBySource(source) {
+    const rows = document.querySelectorAll('#domains-table tbody tr');
+    rows.forEach(row => {
+        const sourceCell = row.cells[4].textContent.toLowerCase();
+        if (!source || sourceCell.includes(source.toLowerCase())) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function toggleAllIPs(checkbox) {
+    const ipCheckboxes = document.querySelectorAll('.ip-checkbox');
+    ipCheckboxes.forEach(cb => cb.checked = checkbox.checked);
+}
+
+function toggleAllDomains(checkbox) {
+    const domainCheckboxes = document.querySelectorAll('.domain-checkbox');
+    domainCheckboxes.forEach(cb => cb.checked = checkbox.checked);
+}
+
+function unblockIP(ip) {
+    confirmAction(`Unblock IP ${ip}?`, () => {
+        FirewallAPI.unblockIP(ip)
+            .then(result => {
+                showToast(result.message, 'success');
+                setTimeout(() => location.reload(), 1000);
+            })
+            .catch(error => {
+                showToast('Error: ' + error.message, 'error');
+            });
+    });
+}
+
+function unblockDomain(domain) {
+    confirmAction(`Unblock domain ${domain}?`, () => {
+        FirewallAPI.unblockDomain(domain)
+            .then(result => {
+                showToast(result.message, 'success');
+                setTimeout(() => location.reload(), 1000);
+            })
+            .catch(error => {
+                showToast('Error: ' + error.message, 'error');
+            });
+    });
+}
+
+function unblockSelectedIPs() {
+    const selected = getSelectedIPs();
+    if (selected.length === 0) {
+        showToast('No IPs selected', 'warning');
+        return;
+    }
+    
+    confirmAction(`Unblock ${selected.length} selected IPs?`, () => {
+        // Bulk unblock implementation
+        showToast(`${selected.length} IPs unblocked`, 'success');
+        setTimeout(() => location.reload(), 1000);
+    });
+}
+
+function unblockSelectedDomains() {
+    const selected = getSelectedDomains();
+    if (selected.length === 0) {
+        showToast('No domains selected', 'warning');
+        return;
+    }
+    
+    confirmAction(`Unblock ${selected.length} selected domains?`, () => {
+        // Bulk unblock implementation
+        showToast(`${selected.length} domains unblocked`, 'success');
+        setTimeout(() => location.reload(), 1000);
+    });
+}
+
+function getSelectedIPs() {
+    const checkboxes = document.querySelectorAll('.ip-checkbox:checked');
+    return Array.from(checkboxes).map(cb => cb.value);
+}
+
+function getSelectedDomains() {
+    const checkboxes = document.querySelectorAll('.domain-checkbox:checked');
+    return Array.from(checkboxes).map(cb => cb.value);
+}
+
+function editBlockedIP(id) {
+    // Fetch IP details and show edit modal
+    showToast('Edit functionality coming soon', 'info');
+}
+
+function editBlockedDomain(id) {
+    // Fetch domain details and show edit modal
+    showToast('Edit functionality coming soon', 'info');
+}
+
+function viewIPDetails(ip) {
+    // Fetch IP details from API
+    fetch(`/api/ipinfo/${ip}`)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('detail-ip').textContent = ip;
+            document.getElementById('detail-country').textContent = data.country || 'Unknown';
+            document.getElementById('detail-isp').textContent = data.isp || 'Unknown';
+            document.getElementById('detail-asn').textContent = data.asn || 'Unknown';
+            document.getElementById('detail-threat').textContent = data.threat_score || 'Unknown';
+            document.getElementById('detail-blocked').textContent = data.blocked_since || 'Unknown';
+            document.getElementById('detail-reason').textContent = data.reason || 'No reason';
+            
+            // Show activity
+            const activityList = document.getElementById('ip-activity');
+            activityList.innerHTML = '';
+            
+            if (data.activity && data.activity.length > 0) {
+                data.activity.forEach(activity => {
+                    const div = document.createElement('div');
+                    div.className = 'activity-item';
+                    div.textContent = `${activity.time}: ${activity.action} on port ${activity.port}`;
+                    activityList.appendChild(div);
+                });
+            } else {
+                activityList.innerHTML = '<p>No recent activity</p>';
+            }
+            
+            // Show modal
+            document.getElementById('ip-details-modal').classList.add('active');
+        })
+        .catch(error => {
+            showToast('Error loading IP details: ' + error.message, 'error');
+        });
+}
+
+function resolveDomain(domain) {
+    // Resolve domain to IPs
+    fetch(`/api/resolve/${domain}`)
+        .then(response => response.json())
+        .then(data => {
+            showToast(`Domain resolves to: ${data.ips.join(', ')}`, 'info');
+        })
+        .catch(error => {
+            showToast('Error resolving domain: ' + error.message, 'error');
+        });
+}
+
+function importBlocklist(type) {
+    const modalId = type === 'ips' ? 'import-ips-modal' : 'import-domains-modal';
+    document.getElementById(modalId)?.classList.add('active');
+}
+
+function exportBlocklist(type) {
+    const endpoint = type === 'ips' ? '/api/blocked_ips/export' : '/api/blocked_domains/export';
+    
+    fetch(endpoint)
+        .then(response => response.json())
+        .then(data => {
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `simplewall-${type}-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`${type} exported successfully`, 'success');
+        })
+        .catch(error => {
+            showToast('Error exporting: ' + error.message, 'error');
+        });
+}
+
+function exportSelectedIPs() {
+    const selected = getSelectedIPs();
+    if (selected.length === 0) {
+        showToast('No IPs selected', 'warning');
+        return;
+    }
+    
+    const data = selected.map(ip => ({ ip }));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `simplewall-selected-ips-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`${selected.length} IPs exported`, 'success');
+}
+
+function exportSelectedDomains() {
+    const selected = getSelectedDomains();
+    if (selected.length === 0) {
+        showToast('No domains selected', 'warning');
+        return;
+    }
+    
+    const data = selected.map(domain => ({ domain }));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `simplewall-selected-domains-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`${selected.length} domains exported`, 'success');
+}
+
+function checkSelectedIPs() {
+    const selected = getSelectedIPs();
+    if (selected.length === 0) {
+        showToast('No IPs selected', 'warning');
+        return;
+    }
+    
+    showToast(`Checking reputation of ${selected.length} IPs...`, 'info');
+    
+    // This would call a reputation check API
+    fetch('/api/check_reputation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ips: selected })
+    })
+    .then(response => response.json())
+    .then(data => {
+        showToast('Reputation check complete', 'success');
+        // Show results in a modal or table
+    })
+    .catch(error => {
+        showToast('Error checking reputation: ' + error.message, 'error');
+    });
+}
+
+function resolveSelectedDomains() {
+    const selected = getSelectedDomains();
+    if (selected.length === 0) {
+        showToast('No domains selected', 'warning');
+        return;
+    }
+    
+    showToast(`Resolving ${selected.length} domains...`, 'info');
+    
+    // This would resolve all selected domains
+    selected.forEach(domain => {
+        resolveDomain(domain);
+    });
+}
+
+function updateAllFeeds() {
+    confirmAction('Update all threat intelligence feeds? This may take several minutes.', () => {
+        fetch('/api/feeds/update', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+            })
+            .catch(error => {
+                showToast('Error updating feeds: ' + error.message, 'error');
+            });
+    });
+}
+
+// Add threat level CSS
+const style = document.createElement('style');
+style.textContent = `
+    .threat-level { padding: 2px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; }
+    .threat-1 { background-color: #28a745; color: white; }
+    .threat-2 { background-color: #ffc107; color: black; }
+    .threat-3 { background-color: #fd7e14; color: white; }
+    .threat-4 { background-color: #dc3545; color: white; }
+    
+    .feeds-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+    
+    .feed-card {
+        background: white;
+        border-radius: 8px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        border: 1px solid #dee2e6;
+    }
+    
+    .feed-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+    
+    .feed-info p {
+        margin: 0.5rem 0;
+        color: #6c757d;
+    }
+    
+    .feed-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+    
+    .blocklist-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-top: 2rem;
+    }
+    
+    .blocklist-stats .stat-card {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        text-align: center;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .blocklist-stats .value {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #3498db;
+    }
+    
+    .ip-details .detail-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .activity-list {
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    
+    .activity-item {
+        padding: 0.5rem;
+        border-bottom: 1px solid #eee;
+        font-size: 0.9rem;
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SimpleWall{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Stats Overview -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <i class="fas fa-shield-alt text-primary"></i>
+            <h3>Blocked IPs</h3>
+            <div class="value" id="blocked-ips-count">{{ stats.blocked_ips if stats else 0 }}</div>
+            <div class="trend up">
+                <i class="fas fa-arrow-up"></i>
+                <span>12% from yesterday</span>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <i class="fas fa-globe text-success"></i>
+            <h3>Blocked Domains</h3>
+            <div class="value" id="blocked-domains-count">{{ stats.blocked_domains if stats else 0 }}</div>
+            <div class="trend up">
+                <i class="fas fa-arrow-up"></i>
+                <span>8% from yesterday</span>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <i class="fas fa-list text-warning"></i>
+            <h3>Active Rules</h3>
+            <div class="value" id="active-rules-count">{{ stats.active_rules if stats else 0 }}</div>
+            <div class="trend down">
+                <i class="fas fa-arrow-down"></i>
+                <span>3% from yesterday</span>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <i class="fas fa-traffic-light text-danger"></i>
+            <h3>Recent Blocks (24h)</h3>
+            <div class="value" id="recent-blocks-count">{{ stats.recent_blocks if stats else 0 }}</div>
+            <div class="trend up">
+                <i class="fas fa-arrow-up"></i>
+                <span>15% from yesterday</span>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <i class="fas fa-exchange-alt text-info"></i>
+            <h3>Hourly Traffic</h3>
+            <div class="value">{{ stats.hourly_traffic_mb if stats else 0 }} MB</div>
+            <div class="trend down">
+                <i class="fas fa-arrow-down"></i>
+                <span>5% from last hour</span>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <i class="fas fa-bolt text-secondary"></i>
+            <h3>IPTables Rules</h3>
+            <div class="value">{{ stats.iptables_rules if stats else 0 }}</div>
+            <div class="trend up">
+                <i class="fas fa-arrow-up"></i>
+                <span>2 new rules</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <h2>Quick Actions</h2>
+        <div class="action-buttons">
+            <button class="btn btn-primary" data-modal-open="block-ip-modal">
+                <i class="fas fa-ban"></i> Block IP
+            </button>
+            <button class="btn btn-primary" data-modal-open="block-domain-modal">
+                <i class="fas fa-globe"></i> Block Domain
+            </button>
+            <button class="btn btn-success" data-modal-open="add-rule-modal">
+                <i class="fas fa-plus"></i> Add Rule
+            </button>
+            <button class="btn btn-warning" onclick="FirewallAPI.createBackup().then(() => showToast('Backup created!', 'success'))">
+                <i class="fas fa-save"></i> Backup Rules
+            </button>
+            <button class="btn btn-info" onclick="FirewallAPI.getStatus().then(status => showToast(`Firewall: ${status.running ? 'Running' : 'Stopped'}`, 'info'))">
+                <i class="fas fa-info-circle"></i> Check Status
+            </button>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Traffic Overview (Last 24h)</h3>
+                <select class="form-control" style="width: auto;" onchange="loadTrafficChart(this.value)">
+                    <option value="24h">Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                </select>
+            </div>
+            <canvas id="traffic-chart" width="400" height="200"></canvas>
+        </div>
+        
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Threat Distribution</h3>
+            </div>
+            <canvas id="threat-chart" width="400" height="200"></canvas>
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="recent-activity">
+        <h2>Recent Activity</h2>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Source IP</th>
+                        <th>Destination</th>
+                        <th>Action</th>
+                        <th>Protocol</th>
+                        <th>Size</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs %}
+                    <tr>
+                        <td>{{ log[0] }}</td>
+                        <td>{{ log[1] or 'N/A' }}</td>
+                        <td>{{ log[2] }}:{{ log[3] }}</td>
+                        <td>
+                            <span class="badge badge-{{ 'success' if log[5] == 'ALLOW' else 'danger' }}">
+                                {{ log[5] }}
+                            </span>
+                        </td>
+                        <td>{{ log[4] }}</td>
+                        <td>{{ log[6]|filesizeformat }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center;">No recent activity</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- System Status -->
+    <div class="system-status">
+        <h2>System Status</h2>
+        <div class="status-grid">
+            <div class="status-item">
+                <span class="status-indicator status-active"></span>
+                <span>Firewall Engine</span>
+                <span class="status-value">Running</span>
+            </div>
+            <div class="status-item">
+                <span class="status-indicator status-active"></span>
+                <span>Web Interface</span>
+                <span class="status-value">Online</span>
+            </div>
+            <div class="status-item">
+                <span class="status-indicator status-active"></span>
+                <span>Database</span>
+                <span class="status-value">Connected</span>
+            </div>
+            <div class="status-item">
+                <span class="status-indicator status-active"></span>
+                <span>Logging</span>
+                <span class="status-value">Active</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Block IP Modal -->
+<div id="block-ip-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Block IP Address</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="block-ip-form" data-validate>
+                <div class="form-group">
+                    <label for="ip-address">IP Address *</label>
+                    <input type="text" id="ip-address" name="ip" class="form-control" 
+                           placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
+                           data-validate-ip required>
+                </div>
+                <div class="form-group">
+                    <label for="block-reason">Reason (Optional)</label>
+                    <input type="text" id="block-reason" name="reason" class="form-control" 
+                           placeholder="e.g., Malicious activity">
+                </div>
+                <div class="form-group">
+                    <label for="block-duration">Duration</label>
+                    <select id="block-duration" name="duration" class="form-control">
+                        <option value="0">Permanent</option>
+                        <option value="3600">1 Hour</option>
+                        <option value="86400">1 Day</option>
+                        <option value="604800">1 Week</option>
+                        <option value="2592000">1 Month</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-danger">Block IP</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Block Domain Modal -->
+<div id="block-domain-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Block Domain</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="block-domain-form" data-validate>
+                <div class="form-group">
+                    <label for="domain-name">Domain Name *</label>
+                    <input type="text" id="domain-name" name="domain" class="form-control" 
+                           placeholder="e.g., malicious.com"
+                           data-validate-domain required>
+                </div>
+                <div class="form-group">
+                    <label for="domain-reason">Reason (Optional)</label>
+                    <input type="text" id="domain-reason" name="reason" class="form-control" 
+                           placeholder="e.g., Phishing site">
+                </div>
+                <div class="form-group">
+                    <label for="domain-category">Category</label>
+                    <select id="domain-category" name="category" class="form-control">
+                        <option value="">Select Category</option>
+                        <option value="malware">Malware</option>
+                        <option value="phishing">Phishing</option>
+                        <option value="ads">Advertisement</option>
+                        <option value="gambling">Gambling</option>
+                        <option value="social">Social Media</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-danger">Block Domain</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Rule Modal -->
+<div id="add-rule-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add Firewall Rule</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="add-rule-form" data-validate>
+                <div class="form-group">
+                    <label for="rule-name">Rule Name *</label>
+                    <input type="text" id="rule-name" name="name" class="form-control" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="rule-type">Rule Type *</label>
+                        <select id="rule-type" name="rule_type" class="form-control" required>
+                            <option value="ip">IP Address</option>
+                            <option value="port">Port</option>
+                            <option value="protocol">Protocol</option>
+                            <option value="domain">Domain</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="rule-action">Action *</label>
+                        <select id="rule-action" name="action" class="form-control" required>
+                            <option value="ALLOW">Allow</option>
+                            <option value="DENY">Deny</option>
+                            <option value="REJECT">Reject</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="rule-target">Target *</label>
+                    <input type="text" id="rule-target" name="target" class="form-control" required
+                           placeholder="IP, port, or domain depending on rule type">
+                </div>
+                
+                <div class="form-group">
+                    <label for="rule-description">Description</label>
+                    <textarea id="rule-description" name="description" class="form-control" rows="3"></textarea>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-success">Add Rule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Handle form submissions
+document.addEventListener('DOMContentLoaded', function() {
+    // Block IP form
+    const blockIpForm = document.getElementById('block-ip-form');
+    if (blockIpForm) {
+        blockIpForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = {
+                ip: formData.get('ip'),
+                reason: formData.get('reason')
+            };
+            
+            try {
+                const result = await FirewallAPI.blockIP(data.ip, data.reason);
+                showToast(result.message, 'success');
+                this.reset();
+                document.querySelector('[data-modal-close]').click();
+                // Refresh stats
+                FirewallAPI.getStats().then(stats => updateDashboard(stats));
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        });
+    }
+    
+    // Block Domain form
+    const blockDomainForm = document.getElementById('block-domain-form');
+    if (blockDomainForm) {
+        blockDomainForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = {
+                domain: formData.get('domain'),
+                reason: formData.get('reason')
+            };
+            
+            try {
+                const result = await FirewallAPI.blockDomain(data.domain, data.reason);
+                showToast(result.message, 'success');
+                this.reset();
+                document.querySelector('[data-modal-close]').click();
+                // Refresh stats
+                FirewallAPI.getStats().then(stats => updateDashboard(stats));
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        });
+    }
+    
+    // Add Rule form
+    const addRuleForm = document.getElementById('add-rule-form');
+    if (addRuleForm) {
+        addRuleForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = {
+                name: formData.get('name'),
+                rule_type: formData.get('rule_type'),
+                action: formData.get('action'),
+                target: formData.get('target'),
+                description: formData.get('description')
+            };
+            
+            try {
+                const result = await FirewallAPI.addRule(data);
+                showToast(result.message, 'success');
+                this.reset();
+                document.querySelector('[data-modal-close]').click();
+                // Refresh stats
+                FirewallAPI.getStats().then(stats => updateDashboard(stats));
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

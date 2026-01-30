@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>SimpleWall - {% block title %}Firewall Management{% endblock %}</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <header>
+        <nav class="navbar">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>SimpleWall</span>
+                <span class="realtime-badge">LIVE</span>
+            </div>
+            
+            <ul class="nav-links">
+                <li><a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}class="active"{% endif %}>
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </a></li>
+                <li><a href="{{ url_for('rules') }}" {% if request.endpoint == 'rules' %}class="active"{% endif %}>
+                    <i class="fas fa-list"></i> Rules
+                </a></li>
+                <li><a href="{{ url_for('blocklist') }}" {% if request.endpoint == 'blocklist' %}class="active"{% endif %}>
+                    <i class="fas fa-ban"></i> Blocklist
+                </a></li>
+                <li><a href="{{ url_for('logs') }}" {% if request.endpoint == 'logs' %}class="active"{% endif %}>
+                    <i class="fas fa-history"></i> Logs
+                </a></li>
+                <li><a href="{{ url_for('reports') }}" {% if request.endpoint == 'reports' %}class="active"{% endif %}>
+                    <i class="fas fa-chart-bar"></i> Reports
+                </a></li>
+                {% if current_user.is_admin %}
+                <li><a href="{{ url_for('settings') }}" {% if request.endpoint == 'settings' %}class="active"{% endif %}>
+                    <i class="fas fa-cog"></i> Settings
+                </a></li>
+                {% endif %}
+            </ul>
+            
+            <div class="user-menu">
+                <span class="user-info">
+                    <i class="fas fa-user"></i> {{ current_user.username }}
+                    {% if current_user.is_admin %}
+                        <span class="badge badge-info">Admin</span>
+                    {% endif %}
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn btn-sm btn-danger">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <p>&copy; {{ now.year }} SimpleWall Firewall. All rights reserved.</p>
+            <p class="footer-stats">
+                <span><i class="fas fa-server"></i> {{ stats.hostname if stats else 'N/A' }}</span>
+                <span><i class="fas fa-clock"></i> <span id="current-time"></span></span>
+                <span><i class="fas fa-plug"></i> <span id="uptime">00:00:00</span></span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    
+    <!-- Additional Scripts -->
+    {% block extra_js %}{% endblock %}
+    
+    <!-- Initialize real-time clock -->
+    <script>
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = 
+                now.toLocaleTimeString();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+</body>
+</html>

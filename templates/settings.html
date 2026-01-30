@@ -1,0 +1,1077 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - SimpleWall{% endblock %}
+
+{% block content %}
+<div class="settings-page">
+    <div class="page-header">
+        <h1>System Settings</h1>
+        <p>Configure SimpleWall firewall settings</p>
+    </div>
+
+    <!-- Settings Tabs -->
+    <div class="tabs-container">
+        <div class="tabs">
+            <div class="tab active" data-tab="general">General</div>
+            <div class="tab" data-tab="network">Network</div>
+            <div class="tab" data-tab="security">Security</div>
+            <div class="tab" data-tab="web">Web Interface</div>
+            <div class="tab" data-tab="logging">Logging</div>
+            <div class="tab" data-tab="backup">Backup</div>
+            <div class="tab" data-tab="advanced">Advanced</div>
+        </div>
+
+        <!-- General Settings -->
+        <div class="tab-content active" data-tab-content="general">
+            <form id="general-settings-form">
+                <div class="form-group">
+                    <label for="firewall-enabled">Enable Firewall</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="firewall-enabled" name="firewall_enabled" 
+                               {{ 'checked' if settings.get('firewall_enabled') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Enable or disable the firewall completely</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="default-policy">Default Policy</label>
+                    <select id="default-policy" name="default_policy" class="form-control">
+                        <option value="DROP" {{ 'selected' if settings.get('default_policy') == 'DROP' else '' }}>DROP</option>
+                        <option value="REJECT" {{ 'selected' if settings.get('default_policy') == 'REJECT' else '' }}>REJECT</option>
+                        <option value="ACCEPT" {{ 'selected' if settings.get('default_policy') == 'ACCEPT' else '' }}>ACCEPT</option>
+                    </select>
+                    <small class="form-text">Default action for unmatched traffic</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="auto-start">Start on Boot</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="auto-start" name="auto_start" 
+                               {{ 'checked' if settings.get('auto_start') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Automatically start firewall on system boot</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="admin-email">Administrator Email</label>
+                    <input type="email" id="admin-email" name="admin_email" class="form-control" 
+                           value="{{ settings.get('admin_email', '') }}" placeholder="admin@example.com">
+                    <small class="form-text">Email for notifications and alerts</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="timezone">Timezone</label>
+                    <select id="timezone" name="timezone" class="form-control">
+                        <option value="UTC" {{ 'selected' if settings.get('timezone') == 'UTC' else '' }}>UTC</option>
+                        <option value="America/New_York" {{ 'selected' if settings.get('timezone') == 'America/New_York' else '' }}>Eastern Time</option>
+                        <option value="Europe/London" {{ 'selected' if settings.get('timezone') == 'Europe/London' else '' }}>London</option>
+                        <!-- More timezones would be added here -->
+                    </select>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('general')">
+                        <i class="fas fa-save"></i> Save General Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Network Settings -->
+        <div class="tab-content" data-tab-content="network">
+            <form id="network-settings-form">
+                <div class="form-group">
+                    <label for="interfaces">Monitor Interfaces</label>
+                    <input type="text" id="interfaces" name="interfaces" class="form-control" 
+                           value="{{ settings.get('interfaces', 'eth0,wlan0') }}" placeholder="eth0,wlan0">
+                    <small class="form-text">Comma-separated list of interfaces to monitor</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="bandwidth-limit">Bandwidth Limit</label>
+                    <div class="input-group">
+                        <input type="number" id="bandwidth-limit" name="bandwidth_limit" class="form-control" 
+                               value="{{ settings.get('bandwidth_limit', '100') }}" min="1" max="10000">
+                        <div class="input-group-append">
+                            <span class="input-group-text">Mbps</span>
+                        </div>
+                    </div>
+                    <small class="form-text">Maximum bandwidth per connection (1-10000 Mbps)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="dos-protection">DoS Protection</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="dos-protection" name="dos_protection" 
+                               {{ 'checked' if settings.get('dos_protection') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Enable denial-of-service protection</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="dos-threshold">DoS Threshold</label>
+                    <div class="input-group">
+                        <input type="number" id="dos-threshold" name="dos_threshold" class="form-control" 
+                               value="{{ settings.get('dos_threshold', '100') }}" min="10" max="10000">
+                        <div class="input-group-append">
+                            <span class="input-group-text">packets/sec</span>
+                        </div>
+                    </div>
+                    <small class="form-text">Packets per second threshold for DoS detection</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="syn-flood-protection">SYN Flood Protection</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="syn-flood-protection" name="syn_flood_protection" 
+                               {{ 'checked' if settings.get('syn_flood_protection') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="port-scan-detection">Port Scan Detection</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="port-scan-detection" name="port_scan_detection" 
+                               {{ 'checked' if settings.get('port_scan_detection') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('network')">
+                        <i class="fas fa-save"></i> Save Network Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Security Settings -->
+        <div class="tab-content" data-tab-content="security">
+            <form id="security-settings-form">
+                <div class="form-group">
+                    <label for="bruteforce-protection">Brute Force Protection</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="bruteforce-protection" name="bruteforce_protection" 
+                               {{ 'checked' if settings.get('bruteforce_protection') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Protect against brute force attacks</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="max-login-attempts">Max Login Attempts</label>
+                    <input type="number" id="max-login-attempts" name="max_login_attempts" class="form-control" 
+                           value="{{ settings.get('max_login_attempts', '5') }}" min="1" max="20">
+                    <small class="form-text">Maximum failed login attempts before lockout</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="lockout-duration">Lockout Duration</label>
+                    <div class="input-group">
+                        <input type="number" id="lockout-duration" name="lockout_duration" class="form-control" 
+                               value="{{ settings.get('lockout_duration', '900') }}" min="60" max="86400">
+                        <div class="input-group-append">
+                            <span class="input-group-text">seconds</span>
+                        </div>
+                    </div>
+                    <small class="form-text">Account lockout duration after max attempts</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="require-strong-passwords">Require Strong Passwords</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="require-strong-passwords" name="require_strong_passwords" 
+                               {{ 'checked' if settings.get('require_strong_passwords') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Require passwords with minimum 12 characters, mixed case, numbers, and symbols</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="password-min-length">Minimum Password Length</label>
+                    <input type="number" id="password-min-length" name="password_min_length" class="form-control" 
+                           value="{{ settings.get('password_min_length', '12') }}" min="8" max="64">
+                </div>
+
+                <div class="form-group">
+                    <label for="session-timeout">Session Timeout</label>
+                    <div class="input-group">
+                        <input type="number" id="session-timeout" name="session_timeout" class="form-control" 
+                               value="{{ settings.get('session_timeout', '1800') }}" min="300" max="86400">
+                        <div class="input-group-append">
+                            <span class="input-group-text">seconds</span>
+                        </div>
+                    </div>
+                    <small class="form-text">Web interface session timeout</small>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('security')">
+                        <i class="fas fa-save"></i> Save Security Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Web Interface Settings -->
+        <div class="tab-content" data-tab-content="web">
+            <form id="web-settings-form">
+                <div class="form-group">
+                    <label for="web-port">Web Interface Port</label>
+                    <input type="number" id="web-port" name="web_port" class="form-control" 
+                           value="{{ settings.get('web_port', '5000') }}" min="1" max="65535">
+                    <small class="form-text">Port for web interface (requires restart)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="web-host">Bind Address</label>
+                    <input type="text" id="web-host" name="web_host" class="form-control" 
+                           value="{{ settings.get('web_host', '0.0.0.0') }}">
+                    <small class="form-text">IP address to bind web interface to (0.0.0.0 for all interfaces)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="require-https">Require HTTPS</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="require-https" name="require_https" 
+                               {{ 'checked' if settings.get('require_https') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Force HTTPS connections (requires SSL certificate)</small>
+                </div>
+
+                <div class="form-group ssl-settings" style="display: none;">
+                    <label for="ssl-cert">SSL Certificate Path</label>
+                    <input type="text" id="ssl-cert" name="ssl_cert" class="form-control" 
+                           value="{{ settings.get('ssl_cert', '/etc/ssl/certs/simplewall.crt') }}">
+                    
+                    <label for="ssl-key">SSL Key Path</label>
+                    <input type="text" id="ssl-key" name="ssl_key" class="form-control" 
+                           value="{{ settings.get('ssl_key', '/etc/ssl/private/simplewall.key') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="max-sessions">Max Sessions per User</label>
+                    <input type="number" id="max-sessions" name="max_sessions" class="form-control" 
+                           value="{{ settings.get('max_sessions', '3') }}" min="1" max="10">
+                </div>
+
+                <div class="form-group">
+                    <label for="theme">Interface Theme</label>
+                    <select id="theme" name="theme" class="form-control">
+                        <option value="light" {{ 'selected' if settings.get('theme') == 'light' else '' }}>Light</option>
+                        <option value="dark" {{ 'selected' if settings.get('theme') == 'dark' else '' }}>Dark</option>
+                        <option value="auto" {{ 'selected' if settings.get('theme') == 'auto' else '' }}>Auto (System)</option>
+                    </select>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('web')">
+                        <i class="fas fa-save"></i> Save Web Settings
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="restartWebService()">
+                        <i class="fas fa-redo"></i> Restart Web Service
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Logging Settings -->
+        <div class="tab-content" data-tab-content="logging">
+            <form id="logging-settings-form">
+                <div class="form-group">
+                    <label for="log-level">Log Level</label>
+                    <select id="log-level" name="log_level" class="form-control">
+                        <option value="DEBUG" {{ 'selected' if settings.get('log_level') == 'DEBUG' else '' }}>DEBUG</option>
+                        <option value="INFO" {{ 'selected' if settings.get('log_level') == 'INFO' else '' }}>INFO</option>
+                        <option value="WARNING" {{ 'selected' if settings.get('log_level') == 'WARNING' else '' }}>WARNING</option>
+                        <option value="ERROR" {{ 'selected' if settings.get('log_level') == 'ERROR' else '' }}>ERROR</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="log-retention">Log Retention</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="log-retention" name="log_retention" 
+                               {{ 'checked' if settings.get('log_retention') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Enable automatic log rotation and retention</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="keep-logs-days">Keep Logs for (Days)</label>
+                    <input type="number" id="keep-logs-days" name="keep_logs_days" class="form-control" 
+                           value="{{ settings.get('keep_logs_days', '30') }}" min="1" max="365">
+                </div>
+
+                <div class="form-group">
+                    <label for="max-log-size">Maximum Log Size</label>
+                    <div class="input-group">
+                        <input type="number" id="max-log-size" name="max_log_size" class="form-control" 
+                               value="{{ settings.get('max_log_size', '10') }}" min="1" max="1000">
+                        <div class="input-group-append">
+                            <span class="input-group-text">MB</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="syslog-enabled">Forward to Syslog</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="syslog-enabled" name="syslog_enabled" 
+                               {{ 'checked' if settings.get('syslog_enabled') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                </div>
+
+                <div class="form-group syslog-settings" style="display: none;">
+                    <label for="syslog-host">Syslog Host</label>
+                    <input type="text" id="syslog-host" name="syslog_host" class="form-control" 
+                           value="{{ settings.get('syslog_host', 'localhost') }}">
+                    
+                    <label for="syslog-port">Syslog Port</label>
+                    <input type="number" id="syslog-port" name="syslog_port" class="form-control" 
+                           value="{{ settings.get('syslog_port', '514') }}" min="1" max="65535">
+                    
+                    <label for="syslog-protocol">Protocol</label>
+                    <select id="syslog-protocol" name="syslog_protocol" class="form-control">
+                        <option value="udp" {{ 'selected' if settings.get('syslog_protocol') == 'udp' else '' }}>UDP</option>
+                        <option value="tcp" {{ 'selected' if settings.get('syslog_protocol') == 'tcp' else '' }}>TCP</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="log-compression">Compress Old Logs</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="log-compression" name="log_compression" 
+                               {{ 'checked' if settings.get('log_compression') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('logging')">
+                        <i class="fas fa-save"></i> Save Logging Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Backup Settings -->
+        <div class="tab-content" data-tab-content="backup">
+            <form id="backup-settings-form">
+                <div class="form-group">
+                    <label for="auto-backup">Automatic Backups</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="auto-backup" name="auto_backup" 
+                               {{ 'checked' if settings.get('auto_backup') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Automatically backup rules and settings</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="backup-interval">Backup Interval</label>
+                    <div class="input-group">
+                        <input type="number" id="backup-interval" name="backup_interval" class="form-control" 
+                               value="{{ settings.get('backup_interval', '24') }}" min="1" max="168">
+                        <div class="input-group-append">
+                            <span class="input-group-text">hours</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="backup-location">Backup Location</label>
+                    <input type="text" id="backup-location" name="backup_location" class="form-control" 
+                           value="{{ settings.get('backup_location', '/var/backup/simplewall') }}">
+                    <small class="form-text">Directory to store backup files</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="max-backups">Maximum Backups</label>
+                    <input type="number" id="max-backups" name="max_backups" class="form-control" 
+                           value="{{ settings.get('max_backups', '10') }}" min="1" max="100">
+                    <small class="form-text">Number of backups to keep (older backups will be deleted)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="compress-backups">Compress Backups</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="compress-backups" name="compress_backups" 
+                               {{ 'checked' if settings.get('compress_backups') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Compress backup files to save space</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="backup-encryption">Encrypt Backups</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="backup-encryption" name="backup_encryption" 
+                               {{ 'checked' if settings.get('backup_encryption') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Encrypt backup files with password</small>
+                </div>
+
+                <div class="form-group encryption-settings" style="display: none;">
+                    <label for="encryption-password">Encryption Password</label>
+                    <input type="password" id="encryption-password" name="encryption_password" class="form-control">
+                    
+                    <label for="confirm-password">Confirm Password</label>
+                    <input type="password" id="confirm-password" name="confirm_password" class="form-control">
+                </div>
+
+                <div class="backup-actions">
+                    <h4>Manual Backup</h4>
+                    <p>Create a manual backup of all rules and settings:</p>
+                    <button type="button" class="btn btn-success" onclick="createManualBackup()">
+                        <i class="fas fa-save"></i> Create Backup Now
+                    </button>
+                    
+                    <h4 class="mt-4">Restore Backup</h4>
+                    <div class="form-group">
+                        <label for="backup-file">Select Backup File</label>
+                        <input type="file" id="backup-file" class="form-control" accept=".json,.tar.gz,.zip">
+                    </div>
+                    <button type="button" class="btn btn-warning" onclick="restoreBackup()">
+                        <i class="fas fa-history"></i> Restore from Backup
+                    </button>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('backup')">
+                        <i class="fas fa-save"></i> Save Backup Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Advanced Settings -->
+        <div class="tab-content" data-tab-content="advanced">
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+                <strong>Warning:</strong> These settings are for advanced users only. 
+                Incorrect configuration may break the firewall or cause security issues.
+            </div>
+
+            <form id="advanced-settings-form">
+                <div class="form-group">
+                    <label for="enable-debug">Debug Mode</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="enable-debug" name="enable_debug" 
+                               {{ 'checked' if settings.get('enable_debug') == 'true' else '' }}>
+                        <span class="toggle-slider"></span>
+                    </div>
+                    <small class="form-text">Enable detailed debugging output</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="iptables-path">iptables Path</label>
+                    <input type="text" id="iptables-path" name="iptables_path" class="form-control" 
+                           value="{{ settings.get('iptables_path', '/sbin/iptables') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="ipset-path">ipset Path</label>
+                    <input type="text" id="ipset-path" name="ipset_path" class="form-control" 
+                           value="{{ settings.get('ipset_path', '/sbin/ipset') }}">
+                </div>
+
+                <div class="form-group">
+                    <label for="conntrack-max">Connection Tracking Max</label>
+                    <div class="input-group">
+                        <input type="number" id="conntrack-max" name="conntrack_max" class="form-control" 
+                               value="{{ settings.get('conntrack_max', '65536') }}" min="1024" max="1048576">
+                        <div class="input-group-append">
+                            <span class="input-group-text">connections</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="packet-queue">Packet Queue Size</label>
+                    <div class="input-group">
+                        <input type="number" id="packet-queue" name="packet_queue" class="form-control" 
+                               value="{{ settings.get('packet_queue', '1000') }}" min="100" max="10000">
+                        <div class="input-group-append">
+                            <span class="input-group-text">packets</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="custom-rules">Custom iptables Rules</label>
+                    <textarea id="custom-rules" name="custom_rules" class="form-control" rows="10" 
+                              placeholder="# Add custom iptables rules here
+# These rules will be applied after SimpleWall rules">{{ settings.get('custom_rules', '') }}</textarea>
+                    <small class="form-text">Custom iptables rules (one per line)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="startup-script">Startup Script</label>
+                    <textarea id="startup-script" name="startup_script" class="form-control" rows="5" 
+                              placeholder="# Custom shell commands to run on firewall startup">{{ settings.get('startup_script', '') }}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="shutdown-script">Shutdown Script</label>
+                    <textarea id="shutdown-script" name="shutdown_script" class="form-control" rows="5" 
+                              placeholder="# Custom shell commands to run on firewall shutdown">{{ settings.get('shutdown_script', '') }}</textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn btn-primary" onclick="saveSettings('advanced')">
+                        <i class="fas fa-save"></i> Save Advanced Settings
+                    </button>
+                    <button type="button" class="btn btn-danger" onclick="resetToDefaults()">
+                        <i class="fas fa-undo"></i> Reset to Defaults
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- System Information -->
+    <div class="system-info-section">
+        <h3>System Information</h3>
+        <div class="info-grid">
+            <div class="info-card">
+                <h4>Firewall Status</h4>
+                <div class="info-value">
+                    <span class="status-indicator status-active"></span>
+                    <span>Running</span>
+                </div>
+            </div>
+            <div class="info-card">
+                <h4>Uptime</h4>
+                <div class="info-value" id="system-uptime">Loading...</div>
+            </div>
+            <div class="info-card">
+                <h4>Version</h4>
+                <div class="info-value">SimpleWall 1.0.0</div>
+            </div>
+            <div class="info-card">
+                <h4>Rules Count</h4>
+                <div class="info-value">{{ stats.active_rules if stats else 0 }}</div>
+            </div>
+            <div class="info-card">
+                <h4>Blocked IPs</h4>
+                <div class="info-value">{{ stats.blocked_ips if stats else 0 }}</div>
+            </div>
+            <div class="info-card">
+                <h4>Last Backup</h4>
+                <div class="info-value" id="last-backup">Never</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Service Controls -->
+    <div class="service-controls">
+        <h3>Service Controls</h3>
+        <div class="control-buttons">
+            <button class="btn btn-success" onclick="restartFirewall()">
+                <i class="fas fa-redo"></i> Restart Firewall
+            </button>
+            <button class="btn btn-warning" onclick="stopFirewall()">
+                <i class="fas fa-stop"></i> Stop Firewall
+            </button>
+            <button class="btn btn-danger" onclick="resetFirewall()">
+                <i class="fas fa-fire-extinguisher"></i> Reset Firewall
+            </button>
+            <button class="btn btn-info" onclick="showFirewallStatus()">
+                <i class="fas fa-info-circle"></i> Show Status
+            </button>
+        </div>
+    </div>
+
+    <!-- System Commands -->
+    <div class="system-commands">
+        <h3>System Commands</h3>
+        <div class="command-grid">
+            <button class="btn btn-outline-primary" onclick="executeCommand('iptables -L -n -v')">
+                List iptables Rules
+            </button>
+            <button class="btn btn-outline-primary" onclick="executeCommand('ipset list')">
+                List ipset Sets
+            </button>
+            <button class="btn btn-outline-primary" onclick="executeCommand('netstat -tunlp')">
+                Show Listening Ports
+            </button>
+            <button class="btn btn-outline-primary" onclick="executeCommand('ss -tun')">
+                Show Connections
+            </button>
+            <button class="btn btn-outline-primary" onclick="executeCommand('systemctl status simplewall')">
+                Service Status
+            </button>
+            <button class="btn btn-outline-primary" onclick="executeCommand('tail -f /var/log/simplewall/firewall.log')">
+                View Live Logs
+            </button>
+        </div>
+        <div class="command-output" id="command-output"></div>
+    </div>
+</div>
+
+<!-- Command Output Modal -->
+<div id="command-modal" class="modal">
+    <div class="modal-content" style="max-width: 800px;">
+        <div class="modal-header">
+            <h3>Command Output</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <pre id="command-output-text" style="background: #f8f9fa; padding: 1rem; border-radius: 4px; max-height: 400px; overflow: auto;"></pre>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Toggle conditional fields
+    toggleConditionalFields();
+    
+    // Load system info
+    loadSystemInfo();
+    
+    // Setup event listeners
+    setupSettingToggles();
+});
+
+function toggleConditionalFields() {
+    // HTTPS toggle
+    const httpsToggle = document.getElementById('require-https');
+    const sslSettings = document.querySelector('.ssl-settings');
+    
+    if (httpsToggle) {
+        sslSettings.style.display = httpsToggle.checked ? 'block' : 'none';
+        httpsToggle.addEventListener('change', function() {
+            sslSettings.style.display = this.checked ? 'block' : 'none';
+        });
+    }
+    
+    // Syslog toggle
+    const syslogToggle = document.getElementById('syslog-enabled');
+    const syslogSettings = document.querySelector('.syslog-settings');
+    
+    if (syslogToggle) {
+        syslogSettings.style.display = syslogToggle.checked ? 'block' : 'none';
+        syslogToggle.addEventListener('change', function() {
+            syslogSettings.style.display = this.checked ? 'block' : 'none';
+        });
+    }
+    
+    // Encryption toggle
+    const encryptionToggle = document.getElementById('backup-encryption');
+    const encryptionSettings = document.querySelector('.encryption-settings');
+    
+    if (encryptionToggle) {
+        encryptionSettings.style.display = encryptionToggle.checked ? 'block' : 'none';
+        encryptionToggle.addEventListener('change', function() {
+            encryptionSettings.style.display = this.checked ? 'block' : 'none';
+        });
+    }
+}
+
+function setupSettingToggles() {
+    // Setup all toggle switches
+    const toggles = document.querySelectorAll('.toggle-switch input');
+    toggles.forEach(toggle => {
+        toggle.addEventListener('change', function() {
+            const form = this.closest('form');
+            if (form) {
+                markFormDirty(form);
+            }
+        });
+    });
+    
+    // Setup all inputs
+    const inputs = document.querySelectorAll('input, select, textarea');
+    inputs.forEach(input => {
+        input.addEventListener('change', function() {
+            const form = this.closest('form');
+            if (form) {
+                markFormDirty(form);
+            }
+        });
+    });
+}
+
+function markFormDirty(form) {
+    const saveBtn = form.querySelector('.btn-primary');
+    if (saveBtn) {
+        saveBtn.classList.add('btn-warning');
+        saveBtn.classList.remove('btn-primary');
+        saveBtn.innerHTML = '<i class="fas fa-exclamation-circle"></i> Save Changes';
+    }
+}
+
+function saveSettings(category) {
+    let formId, endpoint;
+    
+    switch(category) {
+        case 'general':
+            formId = 'general-settings-form';
+            endpoint = '/api/settings/general';
+            break;
+        case 'network':
+            formId = 'network-settings-form';
+            endpoint = '/api/settings/network';
+            break;
+        case 'security':
+            formId = 'security-settings-form';
+            endpoint = '/api/settings/security';
+            break;
+        case 'web':
+            formId = 'web-settings-form';
+            endpoint = '/api/settings/web';
+            break;
+        case 'logging':
+            formId = 'logging-settings-form';
+            endpoint = '/api/settings/logging';
+            break;
+        case 'backup':
+            formId = 'backup-settings-form';
+            endpoint = '/api/settings/backup';
+            break;
+        case 'advanced':
+            formId = 'advanced-settings-form';
+            endpoint = '/api/settings/advanced';
+            break;
+        default:
+            showToast('Invalid settings category', 'error');
+            return;
+    }
+    
+    const form = document.getElementById(formId);
+    if (!form) {
+        showToast('Form not found', 'error');
+        return;
+    }
+    
+    const formData = new FormData(form);
+    const data = {};
+    
+    // Convert FormData to object
+    for (let [key, value] of formData.entries()) {
+        if (form.elements[key].type === 'checkbox') {
+            data[key] = form.elements[key].checked ? 'true' : 'false';
+        } else {
+            data[key] = value;
+        }
+    }
+    
+    // Send to server
+    fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        showToast(result.message, 'success');
+        
+        // Reset button state
+        const saveBtn = form.querySelector('.btn-warning, .btn-primary');
+        if (saveBtn) {
+            saveBtn.classList.remove('btn-warning');
+            saveBtn.classList.add('btn-primary');
+            saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Settings';
+        }
+    })
+    .catch(error => {
+        showToast('Error saving settings: ' + error.message, 'error');
+    });
+}
+
+function loadSystemInfo() {
+    // Load system uptime
+    fetch('/api/system/uptime')
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('system-uptime').textContent = data.uptime;
+        })
+        .catch(() => {
+            document.getElementById('system-uptime').textContent = 'Unknown';
+        });
+    
+    // Load last backup info
+    fetch('/api/backup/last')
+        .then(response => response.json())
+        .then(data => {
+            if (data.last_backup) {
+                document.getElementById('last-backup').textContent = data.last_backup;
+            }
+        })
+        .catch(() => {
+            // Ignore errors
+        });
+}
+
+function createManualBackup() {
+    confirmAction('Create a manual backup of all rules and settings?', () => {
+        fetch('/api/backup/create', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+                document.getElementById('last-backup').textContent = 'Just now';
+            })
+            .catch(error => {
+                showToast('Error creating backup: ' + error.message, 'error');
+            });
+    });
+}
+
+function restoreBackup() {
+    const fileInput = document.getElementById('backup-file');
+    if (!fileInput.files.length) {
+        showToast('Please select a backup file', 'warning');
+        return;
+    }
+    
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    
+    reader.onload = function(e) {
+        confirmAction('Restore from backup? This will overwrite current rules and settings.', () => {
+            const data = e.target.result;
+            
+            fetch('/api/backup/restore', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ backup: data })
+            })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+                setTimeout(() => location.reload(), 2000);
+            })
+            .catch(error => {
+                showToast('Error restoring backup: ' + error.message, 'error');
+            });
+        });
+    };
+    
+    reader.readAsText(file);
+}
+
+function restartFirewall() {
+    confirmAction('Restart firewall service? This may cause temporary interruption.', () => {
+        fetch('/api/firewall/restart', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+            })
+            .catch(error => {
+                showToast('Error restarting firewall: ' + error.message, 'error');
+            });
+    });
+}
+
+function stopFirewall() {
+    confirmAction('Stop firewall service? This will leave the system unprotected.', () => {
+        fetch('/api/firewall/stop', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+            })
+            .catch(error => {
+                showToast('Error stopping firewall: ' + error.message, 'error');
+            });
+    });
+}
+
+function resetFirewall() {
+    confirmAction('Reset firewall to default settings? This will delete all rules and settings.', () => {
+        fetch('/api/firewall/reset', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+                setTimeout(() => location.reload(), 2000);
+            })
+            .catch(error => {
+                showToast('Error resetting firewall: ' + error.message, 'error');
+            });
+    });
+}
+
+function showFirewallStatus() {
+    fetch('/api/firewall/status')
+        .then(response => response.json())
+        .then(status => {
+            const output = `
+Firewall Status: ${status.running ? 'Running' : 'Stopped'}
+Blocked IPs: ${status.blocked_ips_count}
+Active Rules: ${status.rules_count}
+Uptime: ${status.uptime}
+Version: ${status.version}
+            `;
+            showCommandOutput('Firewall Status', output);
+        })
+        .catch(error => {
+            showToast('Error getting status: ' + error.message, 'error');
+        });
+}
+
+function executeCommand(command) {
+    fetch('/api/system/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: command })
+    })
+    .then(response => response.json())
+    .then(result => {
+        showCommandOutput(`Command: ${command}`, result.output);
+    })
+    .catch(error => {
+        showToast('Error executing command: ' + error.message, 'error');
+    });
+}
+
+function showCommandOutput(title, output) {
+    document.getElementById('command-output-text').textContent = output;
+    document.getElementById('command-modal').classList.add('active');
+}
+
+function restartWebService() {
+    confirmAction('Restart web interface service?', () => {
+        fetch('/api/web/restart', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+                setTimeout(() => {
+                    showToast('Web interface restarting... Please refresh the page.', 'info');
+                }, 1000);
+            })
+            .catch(error => {
+                showToast('Error restarting web service: ' + error.message, 'error');
+            });
+    });
+}
+
+function resetToDefaults() {
+    confirmAction('Reset all settings to defaults? This cannot be undone.', () => {
+        fetch('/api/settings/reset', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                showToast(result.message, 'success');
+                setTimeout(() => location.reload(), 2000);
+            })
+            .catch(error => {
+                showToast('Error resetting settings: ' + error.message, 'error');
+            });
+    });
+}
+
+// CSS for settings page
+const style = document.createElement('style');
+style.textContent = `
+    .toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 60px;
+        height: 34px;
+        margin-right: 10px;
+        vertical-align: middle;
+    }
+    
+    .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+    
+    .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #ccc;
+        transition: .4s;
+        border-radius: 34px;
+    }
+    
+    .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 26px;
+        width: 26px;
+        left: 4px;
+        bottom: 4px;
+        background-color: white;
+        transition: .4s;
+        border-radius: 50%;
+    }
+    
+    input:checked + .toggle-slider {
+        background-color: #28a745;
+    }
+    
+    input:checked + .toggle-slider:before {
+        transform: translateX(26px);
+    }
+    
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin: 1rem 0;
+    }
+    
+    .info-card {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        text-align: center;
+    }
+    
+    .info-card h4 {
+        color: #6c757d;
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .info-value {
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #3498db;
+    }
+    
+    .service-controls .control-buttons {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin: 1rem 0;
+    }
+    
+    .command-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 0.5rem;
+        margin: 1rem 0;
+    }
+    
+    .command-output {
+        background: #f8f9fa;
+        padding: 1rem;
+        border-radius: 4px;
+        margin-top: 1rem;
+        max-height: 300px;
+        overflow: auto;
+        font-family: monospace;
+        font-size: 0.9rem;
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

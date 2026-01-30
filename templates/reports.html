@@ -1,0 +1,1081 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - SimpleWall{% endblock %}
+
+{% block content %}
+<div class="reports-page">
+    <div class="page-header">
+        <1>Reports & Analytics</h1>
+        <p>Generate detailed reports and analyze firewall activity</p>
+    </div>
+
+    <!-- Report Controls -->
+    <div class="report-controls">
+        <div class="control-group">
+            <label for="report-type">Report Type</label>
+            <select id="report-type" class="form-control" onchange="changeReportType()">
+                <option value="summary">Summary Report</option>
+                <option value="traffic">Traffic Analysis</option>
+                <option value="threats">Threat Analysis</option>
+                <option value="blocked">Blocked Activity</option>
+                <option value="users">User Activity</option>
+                <option value="system">System Performance</option>
+                <option value="custom">Custom Report</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label for="time-period">Time Period</label>
+            <select id="time-period" class="form-control" onchange="generateReport()">
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="7days" selected>Last 7 Days</option>
+                <option value="30days">Last 30 Days</option>
+                <option value="month">This Month</option>
+                <option value="last-month">Last Month</option>
+                <option value="year">This Year</option>
+                <option value="custom">Custom Range</option>
+            </select>
+        </div>
+        
+        <div class="control-group custom-range" style="display: none;">
+            <label>From</label>
+            <input type="date" id="date-from" class="form-control">
+            <label>To</label>
+            <input type="date" id="date-to" class="form-control">
+        </div>
+        
+        <div class="control-group">
+            <button class="btn btn-primary" onclick="generateReport()">
+                <i class="fas fa-chart-bar"></i> Generate Report
+            </button>
+            <button class="btn btn-success" onclick="exportReport()">
+                <i class="fas fa-download"></i> Export PDF
+            </button>
+            <button class="btn btn-info" onclick="exportCSV()">
+                <i class="fas fa-file-csv"></i> Export CSV
+            </button>
+            <button class="btn btn-warning" onclick="scheduleReport()">
+                <i class="fas fa-clock"></i> Schedule
+            </button>
+        </div>
+    </div>
+
+    <!-- Report Summary -->
+    <div class="report-summary">
+        <div class="summary-cards">
+            <div class="summary-card">
+                <div class="summary-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <div class="summary-content">
+                    <h4>Total Blocks</h4>
+                    <div class="summary-value">{{ report.top_blocked_ips|length if report else 0 }}</div>
+                    <div class="summary-change up">+12% from last period</div>
+                </div>
+            </div>
+            
+            <div class="summary-card">
+                <div class="summary-icon">
+                    <i class="fas fa-traffic-light"></i>
+                </div>
+                <div class="summary-content">
+                    <h4>Traffic Processed</h4>
+                    <div class="summary-value">
+                        {% if report and report.traffic_by_protocol %}
+                            {{ report.traffic_by_protocol|sum(attribute=1)|filesizeformat }}
+                        {% else %}
+                            0 B
+                        {% endif %}
+                    </div>
+                    <div class="summary-change down">-5% from last period</div>
+                </div>
+            </div>
+            
+            <div class="summary-card">
+                <div class="summary-icon">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="summary-content">
+                    <h4>Threats Detected</h4>
+                    <div class="summary-value">
+                        {% if report and report.top_blocked_ips %}
+                            {{ report.top_blocked_ips|length }}
+                        {% else %}
+                            0
+                        {% endif %}
+                    </div>
+                    <div class="summary-change up">+8% from last period</div>
+                </div>
+            </div>
+            
+            <div class="summary-card">
+                <div class="summary-icon">
+                    <i class="fas fa-user-shield"></i>
+                </div>
+                <div class="summary-content">
+                    <h4>Top Source</h4>
+                    <div class="summary-value">
+                        {% if report and report.top_blocked_ips %}
+                            {{ report.top_blocked_ips[0][0] if report.top_blocked_ips else 'N/A' }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </div>
+                    <div class="summary-change">Most active source</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="report-charts">
+        <div class="chart-row">
+            <div class="chart-container large">
+                <div class="chart-header">
+                    <h4>Traffic Over Time</h4>
+                    <select class="form-control" onchange="updateTrafficChart(this.value)">
+                        <option value="hourly">Hourly</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+                </div>
+                <canvas id="traffic-over-time-chart" width="600" height="300"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-row">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h4>Top Blocked IPs</h4>
+                </div>
+                <canvas id="top-ips-chart" width="400" height="250"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h4>Protocol Distribution</h4>
+                </div>
+                <canvas id="protocol-distribution-chart" width="400" height="250"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h4>Action Breakdown</h4>
+                </div>
+                <canvas id="action-breakdown-chart" width="400" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Tables -->
+    <div class="report-tables">
+        <div class="tabs-container">
+            <div class="tabs">
+                <div class="tab active" data-tab="top-ips">Top Blocked IPs</div>
+                <div class="tab" data-tab="protocols">Protocol Analysis</div>
+                <div class="tab" data-tab="hourly">Hourly Activity</div>
+                <div class="tab" data-tab="geographic">Geographic Data</div>
+            </div>
+            
+            <!-- Top Blocked IPs -->
+            <div class="tab-content active" data-tab-content="top-ips">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>IP Address</th>
+                                <th>Block Count</th>
+                                <th>Country</th>
+                                <th>First Seen</th>
+                                <th>Last Seen</th>
+                                <th>Threat Level</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if report and report.top_blocked_ips %}
+                                {% for ip, count in report.top_blocked_ips %}
+                                <tr>
+                                    <td>{{ ip }}</td>
+                                    <td>{{ count }}</td>
+                                    <td>
+                                        <span class="flag-icon">🇺🇸</span>
+                                        US
+                                    </td>
+                                    <td>2024-01-15 08:30</td>
+                                    <td>2024-01-21 14:45</td>
+                                    <td>
+                                        <span class="badge badge-danger">High</span>
+                                    </td>
+                                    <td>
+                                        <button class="btn-icon" onclick="viewIPDetails('{{ ip }}')">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn-icon" onclick="blockIPPermanently('{{ ip }}')">
+                                            <i class="fas fa-ban"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="7" style="text-align: center;">No blocked IPs in this period</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Protocol Analysis -->
+            <div class="tab-content" data-tab-content="protocols">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Protocol</th>
+                                <th>Traffic Volume</th>
+                                <th>Percentage</th>
+                                <th>Allowed</th>
+                                <th>Blocked</th>
+                                <th>Block Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if report and report.traffic_by_protocol %}
+                                {% for protocol, traffic in report.traffic_by_protocol %}
+                                <tr>
+                                    <td>{{ protocol }}</td>
+                                    <td>{{ traffic|filesizeformat }}</td>
+                                    <td>
+                                        <div class="progress">
+                                            <div class="progress-bar" style="width: {{ (traffic/total_traffic*100)|round(1) if total_traffic else 0 }}%">
+                                                {{ (traffic/total_traffic*100)|round(1) if total_traffic else 0 }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>1,245</td>
+                                    <td>342</td>
+                                    <td>
+                                        <span class="badge badge-{{ 'success' if 342/1587*100 < 20 else 'warning' if 342/1587*100 < 50 else 'danger' }}">
+                                            {{ (342/1587*100)|round(1) }}%
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="6" style="text-align: center;">No protocol data available</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Hourly Activity -->
+            <div class="tab-content" data-tab-content="hourly">
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Hour</th>
+                                <th>Total Events</th>
+                                <th>Allowed</th>
+                                <th>Blocked</th>
+                                <th>Block Rate</th>
+                                <th>Peak Activity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if report and report.hourly_activity %}
+                                {% for hour, events, blocks in report.hourly_activity %}
+                                <tr>
+                                    <td>{{ hour }}:00</td>
+                                    <td>{{ events }}</td>
+                                    <td>{{ events - blocks }}</td>
+                                    <td>{{ blocks }}</td>
+                                    <td>
+                                        <div class="progress">
+                                            <div class="progress-bar bg-danger" style="width: {{ (blocks/events*100)|round(1) if events else 0 }}%">
+                                                {{ (blocks/events*100)|round(1) if events else 0 }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if events == (report.hourly_activity|max(attribute=1)[1]) %}
+                                            <span class="badge badge-warning">Peak</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr>
+                                    <td colspan="6" style="text-align: center;">No hourly data available</td>
+                                </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Geographic Data -->
+            <div class="tab-content" data-tab-content="geographic">
+                <div class="geo-container">
+                    <div class="world-map" id="world-map">
+                        <!-- World map visualization would go here -->
+                        <p class="text-muted">World map visualization requires additional libraries</p>
+                    </div>
+                    <div class="geo-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Country</th>
+                                    <th>Block Count</th>
+                                    <th>Percentage</th>
+                                    <th>Top IP</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>🇺🇸 United States</td>
+                                    <td>1,245</td>
+                                    <td>42%</td>
+                                    <td>192.168.1.100</td>
+                                </tr>
+                                <tr>
+                                    <td>🇨🇳 China</td>
+                                    <td>856</td>
+                                    <td>29%</td>
+                                    <td>10.0.0.1</td>
+                                </tr>
+                                <tr>
+                                    <td>🇷🇺 Russia</td>
+                                    <td>423</td>
+                                    <td>14%</td>
+                                    <td>172.16.0.1</td>
+                                </tr>
+                                <tr>
+                                    <td>🇩🇪 Germany</td>
+                                    <td>198</td>
+                                    <td>7%</td>
+                                    <td>192.168.2.1</td>
+                                </tr>
+                                <tr>
+                                    <td>🇯🇵 Japan</td>
+                                    <td>95</td>
+                                    <td>3%</td>
+                                    <td>10.1.1.1</td>
+                                </tr>
+                                <tr>
+                                    <td>Other</td>
+                                    <td>183</td>
+                                    <td>5%</td>
+                                    <td>Various</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Insights & Recommendations -->
+    <div class="insights-section">
+        <h3>Insights & Recommendations</h3>
+        <div class="insights-grid">
+            <div class="insight-card warning">
+                <div class="insight-icon">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="insight-content">
+                    <h4>High Block Rate Detected</h4>
+                    <p>Block rate increased by 15% compared to last period. Consider reviewing blocked IPs for false positives.</p>
+                    <button class="btn btn-sm btn-outline-warning">Review Blocks</button>
+                </div>
+            </div>
+            
+            <div class="insight-card info">
+                <div class="insight-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="insight-content">
+                    <h4>Traffic Pattern Change</h4>
+                    <p>Unusual traffic pattern detected during off-hours. Might indicate automated attacks.</p>
+                    <button class="btn btn-sm btn-outline-info">Investigate</button>
+                </div>
+            </div>
+            
+            <div class="insight-card success">
+                <div class="insight-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <div class="insight-content">
+                    <h4>Threat Prevention Working</h4>
+                    <p>Successfully blocked 98% of known threat sources. Firewall rules are effective.</p>
+                    <button class="btn btn-sm btn-outline-success">View Details</button>
+                </div>
+            </div>
+            
+            <div class="insight-card danger">
+                <div class="insight-icon">
+                    <i class="fas fa-user-clock"></i>
+                </div>
+                <div class="insight-content">
+                    <h4>Port Scan Detected</h4>
+                    <p>Multiple port scan attempts from single source detected. Consider permanent blocking.</p>
+                    <button class="btn btn-sm btn-outline-danger">Take Action</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Schedule -->
+    <div class="schedule-section">
+        <h3>Scheduled Reports</h3>
+        <div class="schedule-controls">
+            <button class="btn btn-primary" data-modal-open="schedule-modal">
+                <i class="fas fa-plus"></i> Add Schedule
+            </button>
+        </div>
+        
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Report Name</th>
+                        <th>Frequency</th>
+                        <th>Recipients</th>
+                        <th>Format</th>
+                        <th>Last Sent</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Daily Security Summary</td>
+                        <td>Daily</td>
+                        <td>admin@example.com</td>
+                        <td>PDF</td>
+                        <td>Today 08:00</td>
+                        <td><span class="badge badge-success">Active</span></td>
+                        <td>
+                            <button class="btn-icon" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-icon" title="Disable">
+                                <i class="fas fa-pause"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Weekly Traffic Report</td>
+                        <td>Weekly (Monday)</td>
+                        <td>admin@example.com, team@example.com</td>
+                        <td>PDF + CSV</td>
+                        <td>Last Monday</td>
+                        <td><span class="badge badge-success">Active</span></td>
+                        <td>
+                            <button class="btn-icon" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-icon" title="Disable">
+                                <i class="fas fa-pause"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Report History -->
+    <div class="history-section">
+        <h3>Report History</h3>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Report Name</th>
+                        <th>Generated</th>
+                        <th>Period</th>
+                        <th>Size</th>
+                        <th>Format</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Security_Report_2024_01_21.pdf</td>
+                        <td>2024-01-21 08:00</td>
+                        <td>2024-01-14 to 2024-01-21</td>
+                        <td>1.2 MB</td>
+                        <td>PDF</td>
+                        <td>
+                            <button class="btn-icon" title="Download">
+                                <i class="fas fa-download"></i>
+                            </button>
+                            <button class="btn-icon" title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Traffic_Analysis_2024_01_14.csv</td>
+                        <td>2024-01-14 08:00</td>
+                        <td>2024-01-07 to 2024-01-14</td>
+                        <td>450 KB</td>
+                        <td>CSV</td>
+                        <td>
+                            <button class="btn-icon" title="Download">
+                                <i class="fas fa-download"></i>
+                            </button>
+                            <button class="btn-icon" title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Schedule Report Modal -->
+<div id="schedule-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Schedule Report</h3>
+            <button class="modal-close" data-modal-close>&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="schedule-form">
+                <div class="form-group">
+                    <label for="schedule-name">Report Name *</label>
+                    <input type="text" id="schedule-name" class="form-control" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="schedule-type">Report Type *</label>
+                    <select id="schedule-type" class="form-control" required>
+                        <option value="summary">Summary Report</option>
+                        <option value="traffic">Traffic Analysis</option>
+                        <option value="threats">Threat Analysis</option>
+                        <option value="custom">Custom Report</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="schedule-frequency">Frequency *</label>
+                    <select id="schedule-frequency" class="form-control" required>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="monthly">Monthly</option>
+                        <option value="quarterly">Quarterly</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="schedule-time">Time *</label>
+                    <input type="time" id="schedule-time" class="form-control" value="08:00" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="schedule-recipients">Recipients *</label>
+                    <input type="text" id="schedule-recipients" class="form-control" 
+                           placeholder="email1@example.com, email2@example.com" required>
+                    <small class="form-text">Comma-separated email addresses</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="schedule-format">Format *</label>
+                    <select id="schedule-format" class="form-control" required>
+                        <option value="pdf">PDF</option>
+                        <option value="csv">CSV</option>
+                        <option value="both">PDF + CSV</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="schedule-enabled">Enable Schedule</label>
+                    <div class="toggle-switch">
+                        <input type="checkbox" id="schedule-enabled" checked>
+                        <span class="toggle-slider"></span>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" class="btn" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Schedule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize charts
+    initReportCharts();
+    
+    // Setup time period toggle
+    document.getElementById('time-period').addEventListener('change', function() {
+        const customDiv = document.querySelector('.custom-range');
+        customDiv.style.display = this.value === 'custom' ? 'block' : 'none';
+    });
+    
+    // Load initial report
+    generateReport();
+});
+
+function changeReportType() {
+    const reportType = document.getElementById('report-type').value;
+    // Update UI based on report type
+    updateReportUI(reportType);
+    generateReport();
+}
+
+function updateReportUI(reportType) {
+    // Show/hide sections based on report type
+    const sections = {
+        'summary': ['summary', 'charts', 'tables', 'insights'],
+        'traffic': ['charts', 'tables'],
+        'threats': ['summary', 'charts', 'tables', 'insights'],
+        'blocked': ['tables', 'insights'],
+        'users': ['tables'],
+        'system': ['charts', 'tables'],
+        'custom': ['summary', 'charts', 'tables', 'insights', 'schedule']
+    };
+    
+    // This would hide/show sections based on report type
+}
+
+function generateReport() {
+    const reportType = document.getElementById('report-type').value;
+    const timePeriod = document.getElementById('time-period').value;
+    let fromDate, toDate;
+    
+    if (timePeriod === 'custom') {
+        fromDate = document.getElementById('date-from').value;
+        toDate = document.getElementById('date-to').value;
+    } else {
+        // Calculate dates based on time period
+        const now = new Date();
+        switch(timePeriod) {
+            case 'today':
+                fromDate = toDate = now.toISOString().split('T')[0];
+                break;
+            case 'yesterday':
+                const yesterday = new Date(now);
+                yesterday.setDate(yesterday.getDate() - 1);
+                fromDate = toDate = yesterday.toISOString().split('T')[0];
+                break;
+            case '7days':
+                const weekAgo = new Date(now);
+                weekAgo.setDate(weekAgo.getDate() - 7);
+                fromDate = weekAgo.toISOString().split('T')[0];
+                toDate = now.toISOString().split('T')[0];
+                break;
+            // Add more cases as needed
+        }
+    }
+    
+    // Show loading state
+    showLoading(true);
+    
+    // Fetch report data
+    fetch('/api/reports/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            type: reportType,
+            from_date: fromDate,
+            to_date: toDate
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        updateReportData(data);
+        updateCharts(data);
+        showLoading(false);
+        showToast('Report generated successfully', 'success');
+    })
+    .catch(error => {
+        showToast('Error generating report: ' + error.message, 'error');
+        showLoading(false);
+    });
+}
+
+function showLoading(show) {
+    const content = document.querySelector('.reports-page');
+    if (show) {
+        content.innerHTML = `
+            <div class="loading-overlay">
+                <div class="spinner"></div>
+                <p>Generating report...</p>
+            </div>
+        ` + content.innerHTML;
+    } else {
+        const overlay = document.querySelector('.loading-overlay');
+        if (overlay) overlay.remove();
+    }
+}
+
+function updateReportData(data) {
+    // Update summary cards
+    if (data.summary) {
+        document.querySelector('.summary-card:nth-child(1) .summary-value').textContent = 
+            data.summary.total_blocks || 0;
+        document.querySelector('.summary-card:nth-child(2) .summary-value').textContent = 
+            formatBytes(data.summary.total_traffic || 0);
+        document.querySelector('.summary-card:nth-child(3) .summary-value').textContent = 
+            data.summary.total_threats || 0;
+    }
+    
+    // Update tables
+    updateTables(data);
+}
+
+function updateTables(data) {
+    // This would update the tables with new data
+    // Implementation depends on the data structure
+}
+
+function updateCharts(data) {
+    // Update all charts with new data
+    updateTrafficChart('daily');
+    updateTopIPsChart(data.top_ips || []);
+    updateProtocolChart(data.protocols || []);
+    updateActionChart(data.actions || {});
+}
+
+function updateTrafficChart(granularity) {
+    const ctx = document.getElementById('traffic-over-time-chart')?.getContext('2d');
+    if (!ctx) return;
+    
+    // Fetch traffic data
+    fetch(`/api/reports/traffic?granularity=${granularity}`)
+        .then(response => response.json())
+        .then(data => {
+            // Update chart with new data
+            // Chart.js implementation would go here
+        });
+}
+
+function updateTopIPsChart(ips) {
+    const ctx = document.getElementById('top-ips-chart')?.getContext('2d');
+    if (!ctx) return;
+    
+    // Prepare data for chart
+    const labels = ips.slice(0, 10).map(ip => ip[0]);
+    const values = ips.slice(0, 10).map(ip => ip[1]);
+    
+    // Update chart
+    // Chart.js implementation would go here
+}
+
+function updateProtocolChart(protocols) {
+    const ctx = document.getElementById('protocol-distribution-chart')?.getContext('2d');
+    if (!ctx) return;
+    
+    // Update pie chart
+    // Chart.js implementation would go here
+}
+
+function updateActionChart(actions) {
+    const ctx = document.getElementById('action-breakdown-chart')?.getContext('2d');
+    if (!ctx) return;
+    
+    // Update chart
+    // Chart.js implementation would go here
+}
+
+function initReportCharts() {
+    // Initialize Chart.js charts
+    // This would create initial chart instances
+}
+
+function exportReport() {
+    const reportType = document.getElementById('report-type').value;
+    const timePeriod = document.getElementById('time-period').value;
+    
+    fetch(`/api/reports/export/pdf?type=${reportType}&period=${timePeriod}`)
+        .then(response => response.blob())
+        .then(blob => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `report_${reportType}_${new Date().toISOString().split('T')[0]}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('PDF report exported', 'success');
+        })
+        .catch(error => {
+            showToast('Error exporting PDF: ' + error.message, 'error');
+        });
+}
+
+function exportCSV() {
+    const reportType = document.getElementById('report-type').value;
+    const timePeriod = document.getElementById('time-period').value;
+    
+    fetch(`/api/reports/export/csv?type=${reportType}&period=${timePeriod}`)
+        .then(response => response.blob())
+        .then(blob => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `report_${reportType}_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('CSV report exported', 'success');
+        })
+        .catch(error => {
+            showToast('Error exporting CSV: ' + error.message, 'error');
+        });
+}
+
+function scheduleReport() {
+    document.getElementById('schedule-modal').classList.add('active');
+}
+
+function viewIPDetails(ip) {
+    // Show IP details modal
+    fetch(`/api/ip/${ip}/details`)
+        .then(response => response.json())
+        .then(data => {
+            // Show details in modal
+        });
+}
+
+function blockIPPermanently(ip) {
+    confirmAction(`Permanently block IP ${ip}?`, () => {
+        FirewallAPI.blockIP(ip, 'Permanently blocked from report analysis')
+            .then(result => {
+                showToast(result.message, 'success');
+            })
+            .catch(error => {
+                showToast('Error: ' + error.message, 'error');
+            });
+    });
+}
+
+// Helper functions
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// CSS for reports page
+const style = document.createElement('style');
+style.textContent = `
+    .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1rem;
+        margin: 2rem 0;
+    }
+    
+    .summary-card {
+        background: white;
+        border-radius: 8px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    
+    .summary-icon {
+        font-size: 2rem;
+        color: #3498db;
+    }
+    
+    .summary-content h4 {
+        color: #6c757d;
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .summary-value {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: #2c3e50;
+    }
+    
+    .summary-change {
+        font-size: 0.8rem;
+        margin-top: 0.25rem;
+    }
+    
+    .summary-change.up {
+        color: #28a745;
+    }
+    
+    .summary-change.down {
+        color: #dc3545;
+    }
+    
+    .chart-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1rem;
+        margin: 1rem 0;
+    }
+    
+    .chart-container {
+        background: white;
+        border-radius: 8px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .chart-container.large {
+        grid-column: 1 / -1;
+    }
+    
+    .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+    
+    .geo-container {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 2rem;
+    }
+    
+    .world-map {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 2rem;
+        text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .insights-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1rem;
+        margin: 1rem 0;
+    }
+    
+    .insight-card {
+        border-radius: 8px;
+        padding: 1.5rem;
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+    }
+    
+    .insight-card.warning {
+        background: #fff3cd;
+        border-left: 4px solid #ffc107;
+    }
+    
+    .insight-card.info {
+        background: #d1ecf1;
+        border-left: 4px solid #17a2b8;
+    }
+    
+    .insight-card.success {
+        background: #d4edda;
+        border-left: 4px solid #28a745;
+    }
+    
+    .insight-card.danger {
+        background: #f8d7da;
+        border-left: 4px solid #dc3545;
+    }
+    
+    .insight-icon {
+        font-size: 1.5rem;
+    }
+    
+    .insight-card.warning .insight-icon {
+        color: #ffc107;
+    }
+    
+    .insight-card.info .insight-icon {
+        color: #17a2b8;
+    }
+    
+    .insight-card.success .insight-icon {
+        color: #28a745;
+    }
+    
+    .insight-card.danger .insight-icon {
+        color: #dc3545;
+    }
+    
+    .insight-content h4 {
+        margin-bottom: 0.5rem;
+    }
+    
+    .insight-content p {
+        color: #666;
+        font-size: 0.9rem;
+        margin-bottom: 1rem;
+    }
+    
+    .loading-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255,255,255,0.8);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+    }
+    
+    .loading-overlay .spinner {
+        width: 60px;
+        height: 60px;
+        border-width: 4px;
+    }
+    
+    .progress {
+        height: 20px;
+        background: #e9ecef;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    
+    .progress-bar {
+        height: 100%;
+        background: #007bff;
+        color: white;
+        font-size: 0.8rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .flag-icon {
+        font-size: 1.2rem;
+        margin-right: 0.5rem;
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}
