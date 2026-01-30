@@ -54,8 +54,7 @@ A lightweight, real-time web-based firewall management interface with 10+ pfSens
 
 \# 1. Clone or download the repository
 
-git clone https://github.com/yourusername/simplewall-firewall.git
-
+git clone https://github.com/Hck3eer/simplewall-firewall.git)
 cd simplewall-firewall
 
 
